@@ -428,6 +428,8 @@ if photo:
         valid = [bool(v) for v in det['valid']]
     cm.show_editor(dict(img=url, w=dsize[0], h=dsize[1], n=len(det['y']), y=y_disp, valid=valid, nonce=nonce,
                         tools=True), key='skyed', on_edit=_on_edit)
+    st.markdown('Users should prioritize drawing and correcting ridgelines only above the treeline and '
+                'within 200 km.')
     b1, b2 = st.columns([1, 3])
     if b1.button('Back to the automatic line'):
         ss['edit_nonce_n'] = ss.get('edit_nonce_n', 0) + 1
