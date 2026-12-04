@@ -353,6 +353,10 @@ LEARN_MIX = 0.8
 # share of the edge term taken from the learned map (where it drops from sky to land) instead of raw
 # image contrast - raw contrast favours a crisp near ridge over a faint, hazy far one
 LEARN_EDGE = 0.8
+# smallest colour change (0-1 RGB distance) across a refined skyline column for it to be kept
+MIN_STEP = 0.03
+# ... but never more than this share of the photo's median colour change along the kept line
+MIN_STEP_REL = 0.3
 
 
 def _logit(p):
@@ -360,8 +364,58 @@ def _logit(p):
     return np.log(p / (1 - p))
 
 
+def _refine_edges(im, y, w, h):
+    """Sub-pixel skyline position in ORIGINAL rows, near the working-resolution trace y.
+
+    The working image is about 900 px wide, so on a 4000-6000 px photo one working row covers
+    4-7 photo rows.  For each working column the photo is averaged across that column's width
+    (keeping every photo row), the colours above and below the trace give the sky-to-land colour
+    direction for that column (this follows hazy blue-on-blue edges, not only bright-on-dark
+    ones), and the steepest drop along that direction within about two working rows is located
+    to a fraction of a photo row by its centroid.
+
+    Returns (edge, step): edge = row coordinate of the sky/land boundary (0 = top edge of the
+    photo; the trace itself where no clear edge is found nearby), step = colour difference
+    between just above and just below it."""
+    W0, H0 = im.size
+    sy = H0 / float(h)
+    e0 = y.astype(np.float64) * sy                    # boundary = top edge of the first land row
+    strip = np.asarray(im.convert('RGB').resize((w, H0), Image.BOX), dtype=np.float32) / 255.0
+    search = int(math.ceil(2.0 * sy)) + 1             # how far the edge may move (photo rows)
+    outer = search + int(math.ceil(3.0 * sy)) + 2     # extra rows for the above / below colours
+    offs = np.arange(-outer, outer + 1)
+    rows = np.clip(np.round(e0).astype(int)[:, None] + offs[None, :], 0, H0 - 1)
+    cols = np.arange(w)[:, None]
+    P = strip[rows, cols]                             # w x L x 3 profiles, top to bottom
+    c0 = outer                                        # index of the row starting at the trace
+    a = P[:, c0 - outer:c0 - search].mean(1)          # sky side colour
+    b = P[:, c0 + search:c0 + outer].mean(1)          # land side colour
+    dc = a - b
+    step = np.sqrt((dc ** 2).sum(1))
+    u = dc / (step[:, None] + 1e-6)
+    q = (P * u[:, None, :]).sum(2)                    # high on the sky side
+    q = ndi.gaussian_filter1d(q, 1.0, axis=1)
+    d = q[:, :-1] - q[:, 1:]                          # drop between row j and row j+1 -> boundary j+1
+    lo, hi = c0 - search - 1, c0 + search             # boundary indices allowed
+    win = d[:, lo:hi]
+    k = np.argmax(win, axis=1)
+    peak = win[np.arange(w), k]
+    # centroid of the drop around its peak (robust where a slope spreads the edge over rows)
+    j = np.arange(win.shape[1])[None, :]
+    near = np.abs(j - k[:, None]) <= max(2, int(round(0.75 * sy)))
+    wt = np.where(near, np.clip(win - 0.4 * peak[:, None], 0, None), 0.0)
+    cen = (wt * j).sum(1) / np.maximum(wt.sum(1), 1e-9)
+    edge = rows[:, 0] + lo + cen + 1.0
+    at_end = (k == 0) | (k == win.shape[1] - 1)       # strongest drop at the window's end: no edge here
+    ok = (step > 0.015) & (peak > 0.25 * step / max(1.0, sy)) & ~at_end & (rows[:, 0] == np.round(e0) - outer)
+    edge = np.where(ok, edge, e0)
+    # one-column noise spikes in the correction (not in the skyline itself) are removed
+    corr = ndi.median_filter(edge - e0, size=3, mode='nearest')
+    return e0 + corr, step
+
+
 def detect(im, color=None, smooth=1.0, edge_weight=1.0, iterations=3, work_width=WORK_WIDTH, learned=True,
-           mix=None, ledge=None):
+           mix=None, ledge=None, refine=True, min_step=MIN_STEP):
     """Find the skyline.
 
     Returns dict with x, y in ORIGINAL image pixels (one value per working column), valid mask,
@@ -449,7 +503,21 @@ def detect(im, color=None, smooth=1.0, edge_weight=1.0, iterations=3, work_width
     valid = (y > 2 * m + 1) & (y < h - 2) & (contrast > 0.15) & (conf > 0.3)
     sx = W0 / float(w)
     sy = H0 / float(h)
-    return dict(x=(cols + 0.5) * sx, y=(y + 0.5) * sy, valid=valid, conf=conf, sky=ps,
+    if refine:
+        try:
+            y_out, step = _refine_edges(im, y, w, h)
+        except Exception:
+            y_out, step = y * sy, np.zeros(w)
+    else:
+        y_out, step = y * sy, np.zeros(w)
+    if refine and min_step > 0 and valid.any():
+        # Leave out columns with almost no colour change across the line (often a cloud base or the
+        # wrong ridge).  The bar is relative to this photo's own typical change, so a uniformly
+        # faint, hazy skyline is not thrown away wholesale.
+        bar = min(min_step, MIN_STEP_REL * float(np.median(step[valid])))
+        valid = valid & (step >= bar)
+    # y is the sky/land boundary as a row coordinate of the photo (0 = top edge of the picture)
+    return dict(x=(cols + 0.5) * sx, y=y_out, valid=valid, conf=conf, sky=ps, step=step, refined=bool(refine),
                 work_size=(w, h), size=(W0, H0), color=bool(color), learned=pl is not None, contrast=contrast)
 
 

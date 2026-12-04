@@ -32,7 +32,7 @@ the desktop launcher sets `RIDGELINE_DESKTOP=1`.
 3. On share.streamlit.io choose *Create app*, pick the repository, branch `main`, file `app.py`.
 
 The online version is slower than a PC (Community Cloud gives one shared CPU), so use a smaller
-search radius there.
+search radius there; the 30-60 km searches the desktop app allows take several minutes even on a PC.
 
 ## Security and privacy notes
 * Pictures over 200 megapixels are refused, and larger accepted pictures are reduced to 6,000
@@ -60,16 +60,26 @@ sky/land classifier, and the line-finding step follows the place where the learn
 from sky to land rather than the strongest raw edge, so a faint far ridge is not passed over for
 a crisp near one. Turn it off under "Skyline finder settings".
 
-Training data were rendered from the same elevation tiles and Esri World Imagery: eye-level and
-summit views at 46 areas, each shown in clear air, haze (visibility 3-160 km), overcast, white
-sky, sunset, dusk, black-and-white, shaded cumulus and stratus, and altitude-dependent valley
-haze. On 96 images of 4 held-out areas (Great Smoky Mountains, Tatra, Caucasus, Taiwan) the share
-of skyline columns traced within 3 px and kept rose from 50 % to 71 % (haze: 49 to 68 %; shaded
-clouds: 45 to 66 %; valley haze: 48 to 70 %) and kept-but-wrong columns fell from 40 % to 19 %.
-On real photos the gain is smaller: with the camera held at the GPS position, the share of the
-skyline matching the elevation model rose from 37 % to 43 % on 8 photos (Clingmans Dome,
-Newfound Gap, Tunnel View), and Tunnel View's match became "Strong" (36 m) instead of
-"Possible" (45 m). Scripts are in `training/`.
+Training data were rendered from the same elevation tiles and openly licensed imagery only:
+Sentinel-2 cloudless 2016 by EOX (s2maps.eu, CC BY 4.0, contains modified Copernicus Sentinel data
+2016 & 2017). An earlier version of the model was trained on Esri World Imagery; it was retired and
+retrained because Esri's terms forbid using its services to train AI tools. The views are eye-level
+and summit views at 46 areas, each shown in clear air, haze (visibility 3-160 km), overcast, white
+sky, sunset, dusk, black-and-white, shaded cumulus and stratus, and altitude-dependent valley haze
+(1,232 images). On 96 images of 4 held-out areas (Great Smoky Mountains, Tatra, Caucasus, Taiwan)
+71 % of skyline columns are traced within 3 px and kept (55 % without the model), the same as the
+Esri-trained version. Scripts are in `training/`; `training/retrain_open.py` rebuilds everything.
+
+### Sharper skyline line
+The line is found on a copy of the photo about 900 px wide, so on a 4,000-6,000 px photo one
+working row spans 4-7 photo rows. `skyline._refine_edges` then measures each column again on the
+full-height photo: it takes the sky and land colours just above and below the line, follows the
+change along that colour direction (so blue-on-blue hazy ridges count, not only bright-on-dark
+edges) and places the boundary to a fraction of a photo row. Columns with almost no colour change
+across the line are left out of the search (bar: 0.03, or 30 % of the photo's own median change if
+that is lower, so a uniformly faint skyline is kept). On 54 full-size (3600 x 2400) test photos of
+held-out areas the mean line error fell from 3.1 to 1.7 photo pixels (0.042 to 0.022 degrees),
+the share within 2 pixels rose from 56 % to 87 %, and kept-but-wrong columns fell from 14 % to 12 %.
 
 
 ### Drone photographs
@@ -97,5 +107,6 @@ search from two further starting points and warns when they disagree by more tha
 Together these answer a weakness found in testing: in gentle terrain a score ratio can look
 respectable while the answer still moves kilometres with the starting point.
 
-Elevation: AWS Terrain Tiles. Maps: OpenTopoMap, OpenStreetMap, Esri. Place search: Open-Meteo.
+Elevation: AWS Terrain Tiles. Maps: OpenTopoMap, OpenStreetMap, Esri (display only). Sky-model training
+imagery: Sentinel-2 cloudless 2016 by EOX, CC BY 4.0. Place search: Open-Meteo.
 Leaflet (BSD-2) is bundled in `assets/`. Licence: MIT.

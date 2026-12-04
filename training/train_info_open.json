@@ -1,0 +1,10 @@
+{
+ "n_train": 5680000,
+ "n_val": 480000,
+ "acc_train": 0.9746526408450704,
+ "acc_val": 0.9399895833333334,
+ "iters": 49,
+ "secs": 959.5,
+ "version": "skynet-5-open",
+ "imagery": "Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017), CC BY 4.0"
+}

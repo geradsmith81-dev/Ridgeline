@@ -31,6 +31,19 @@ BANDS_COARSE = [(0, 2500, 13, 15.0), (2500, 12000, 11, 80.0), (12000, 40000, 10,
 CLIP_FRAC = 0.0094          # residual clip = 0.94 % of the picture width (0.5 deg for a 50 deg lens)
 COARSE_PITCHES = (-10.0, -5.0, 0.0, 5.0, 10.0)
 COARSE_PITCHES_UNKNOWN_FOV = (-8.0, 0.0, 8.0)
+# Largest elevation mosaic per distance band (256 x 256 float32 tiles: 1,300 tiles is about 340 MB).
+# Searches up to 30 km at Alaskan latitudes stay under it; wider ones drop the near band one zoom level.
+MAX_TILES_PER_BAND = 1300
+# finalists farther apart than this get their own detailed elevation area each
+FINE_SHARED_KM = 6.0
+
+
+def _n_tiles(z, lat_min, lat_max, lon_min, lon_max):
+    x0, y1 = tr.merc_px(lat_min, lon_min, z)
+    x1, y0 = tr.merc_px(lat_max, lon_max, z)
+    return (int(x1 // 256) - int(x0 // 256) + 1) * (int(y1 // 256) - int(y0 // 256) + 1)
+
+
 BANDS_FINE = [(0, 3000, 13, 15.0), (3000, 15000, 12, 40.0), (15000, 45000, 11, 100.0), (45000, 250000, 10, 250.0)]
 
 
@@ -55,7 +68,7 @@ class AreaTerrain:
     """Tile mosaics covering all rays from every candidate in a search area."""
 
     def __init__(self, lat0, lon0, radius_km, max_km=120.0, bands=BANDS_COARSE, near_m=200.0, progress=None,
-                 canopy_m=0.0):
+                 canopy_m=0.0, max_tiles=MAX_TILES_PER_BAND):
         self.lat0, self.lon0 = lat0, lon0
         self.canopy_m = float(canopy_m)      # trees standing on the modelled ground (metres)
         self.max_m = max_km * 1000.0
@@ -72,6 +85,8 @@ class AreaTerrain:
             reach = rad_m + d1 + 1000.0
             dlat = math.degrees(reach / R_EARTH)
             dlon = math.degrees(reach / (R_EARTH * max(0.05, math.cos(math.radians(min(85, abs(lat0) + dlat))))))
+            while z > 8 and _n_tiles(z, lat0 - dlat, lat0 + dlat, lon0 - dlon, lon0 + dlon) > max_tiles:
+                z -= 1                       # very wide searches: coarser near band keeps memory bounded
             if progress:
                 progress(f'Loading elevation tiles (zoom {z}, rays {d0 / 1000:.0f}-{d1 / 1000:.0f} km)', i / len(active))
             m = tr.Mosaic(z, lat0 - dlat, lat0 + dlat, lon0 - dlon, lon0 + dlon)
@@ -520,11 +535,24 @@ def locate(sky_x, sky_y, valid, size, lat0, lon0, radius_km=10.0, spacing_km=0.3
     lo_ = np.array([c['lon'] for c in best])
     cl, cn = float(la_.mean()), float(lo_.mean())
     rad = float(max(haversine_km(cl, cn, la_, lo_).max(), 0.1)) + 0.3
-    AF = AreaTerrain(cl, cn, rad, max_km, BANDS_FINE, canopy_m=coarse_canopy)
+    fine_tiles = 0
+    fine_missing = 0
+    if rad <= FINE_SHARED_KM:
+        AF = AreaTerrain(cl, cn, rad, max_km, BANDS_FINE, canopy_m=coarse_canopy)
+        fine_areas = [AF] * len(best)
+        fine_tiles, fine_missing = AF.tiles, AF.missing
+    else:                                 # finalists far apart (wide search): one small area each
+        fine_areas = []
+        for c in best:
+            a_ = AreaTerrain(c['lat'], c['lon'], 0.6, max_km, BANDS_FINE, canopy_m=coarse_canopy)
+            fine_areas.append(a_)
+            fine_tiles += a_.tiles
+            fine_missing += a_.missing
     wide = pano and max(c['fov'] for c in best) / 2.0 + 9.0 >= 178.0
     cands = []
     for k, c in enumerate(best):
         prog(f'Fine check of the best places ({k + 1} of {len(best)})', 0.82 + 0.17 * k / max(1, len(best)))
+        AF = fine_areas[k]
         if canopy_list:
             trials = []
             for cm in canopy_list:
@@ -552,8 +580,8 @@ def locate(sky_x, sky_y, valid, size, lat0, lon0, radius_km=10.0, spacing_km=0.3
         c.setdefault('canopy_m', coarse_canopy)
     T['total'] = time.time() - t0
     prog('Done', 1.0)
-    return dict(coarse=coarse, candidates=out[:15], timing=T, tiles=A.tiles + AF.tiles,
-                missing=A.missing + AF.missing, n_points=int(lat.size), cam=cam)
+    return dict(coarse=coarse, candidates=out[:15], timing=T, tiles=A.tiles + fine_tiles,
+                missing=A.missing + fine_missing, n_points=int(lat.size), cam=cam)
 
 
 def _pano_geom(size, fov, cam):

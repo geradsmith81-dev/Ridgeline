@@ -8,7 +8,8 @@ spread of brightness (so a faint edge in a flat, hazy area counts as much as a s
 busy one), local contrast, texture, and how the pixel compares with everything above and below
 it in its column.  A small neural network (27 -> 48 -> 24 -> 1) turns them into the probability
 that the pixel is sky.  It was trained on synthetic eye-level views rendered from open elevation
-data and satellite imagery at 32 mountain areas worldwide, each shown in many kinds of weather
+data and openly licensed satellite imagery (Sentinel-2 cloudless 2016 by EOX, CC BY 4.0; no Esri
+imagery) at 32 mountain areas worldwide, each shown in many kinds of weather
 (see training/ in the project).  Inference is plain numpy, so no extra libraries are needed.
 """
 import os

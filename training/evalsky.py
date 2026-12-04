@@ -14,7 +14,7 @@ import skyline   # noqa: E402
 def score_one(det, truth, H):
     w, h = det['work_size']
     sy = det['size'][1] / float(h)
-    y = det['y'] / sy - 0.5
+    y = det['y'] / sy - (0.0 if 'refined' in det else 0.5)    # newer detect() returns the boundary itself
     has = truth < H - 1                           # columns that really have land
     err = np.abs(y - truth)
     v = det['valid']

@@ -2,7 +2,9 @@
 Synthetic training views for Ridgeline's skyline finder.
 
 A view is rendered from eye level at a real place: open elevation data (AWS Terrain Tiles) for
-the shape, Esri satellite imagery for the ground colours, true perspective and Earth curvature.
+the shape, open satellite imagery (Sentinel-2 cloudless 2016 by EOX, CC BY 4.0; see
+openimagery.py) for the ground colours, true perspective and Earth curvature.  Esri imagery is
+refused: its terms forbid AI training.
 The exact skyline (top-most ground pixel in each column) and the distance of every pixel are
 known.  `weather()` then turns one rendered view into many photos: haze by the physical
 scattering formula I = J*t + A*(1 - t), t = exp(-distance / L), with visibilities from a few km
@@ -11,6 +13,7 @@ sensor noise, JPEG, and black-and-white.
 """
 import io
 import math
+import os
 import sys
 
 import numpy as np
@@ -18,16 +21,20 @@ from PIL import Image
 from scipy import ndimage as ndi
 
 sys.path.insert(0, 'ridgeline')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import oblique as ob          # noqa: E402
+import openimagery as oi      # noqa: E402
 import search as se           # noqa: E402
 import terrain as tr          # noqa: E402
 
 R = tr.R_EARTH
 K_REFR = tr.K_REFRACTION
+MAX_MISSING = 0.05            # refuse a view if more than 5 % of its imagery tiles failed to load
 
 
-def render_view(lat, lon, heading, fov, pitch_deg, W=900, H=600, eye=1.7, max_km=120.0, base='Satellite photo'):
+def render_view(lat, lon, heading, fov, pitch_deg, W=900, H=600, eye=1.7, max_km=120.0, base=oi.OPEN_BASE):
     """Albedo image (H x W x 3, 0-1), distance (m, inf = sky) and skyline row per column."""
+    oi.check_allowed(base)
     A = se.AreaTerrain(lat, lon, 0.1, max_km + 1.0, se.BANDS_FINE)
     g = float(A.ground(np.array([lat]), np.array([lon]))[0])
     alt = g + eye
@@ -63,14 +70,20 @@ def render_view(lat, lon, heading, fov, pitch_deg, W=900, H=600, eye=1.7, max_km
     lat_px = la[ci, ks - 1] * (1 - t) + la[ci, ks] * t
     lon_px = lo[ci, ks - 1] * (1 - t) + lo[ci, ks] * t
     rgb = np.zeros((H, W, 3), np.float32)
+    zmax = ob.mi.MAX_Z[base]
+    n_tiles = n_missing = 0
     for d0, d1, z, mt in ((0, 1500, 16, 40), (1500, 8000, 14, 48), (8000, 30000, 12, 40), (30000, 1e9, 10, 30)):
         msk = ground & (dpx >= d0) & (dpx < d1)
         if not msk.any():
             continue
         L, O = lat_px[msk], lon_px[msk]
-        im = ob.Imagery(base, z, float(L.min()) - 0.002, float(L.max()) + 0.002, float(O.min()) - 0.002,
+        im = ob.Imagery(base, min(z, zmax), float(L.min()) - 0.002, float(L.max()) + 0.002, float(O.min()) - 0.002,
                         float(O.max()) + 0.002, max_tiles=mt)
+        n_tiles += im.n
+        n_missing += im.missing
         rgb[msk] = im.sample(L, O)
+    if n_tiles and n_missing / n_tiles > MAX_MISSING:
+        raise RuntimeError(f'{n_missing} of {n_tiles} imagery tiles failed to load')
     has = ground.any(axis=0)
     top = np.where(has, ground.argmax(axis=0), H).astype(float)   # top-most ground row; H = all sky
     return dict(albedo=rgb, dist=dpx.astype(np.float32), ground=ground, skyline=top, size=(W, H))

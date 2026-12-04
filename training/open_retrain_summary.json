@@ -1,0 +1,56 @@
+{
+ "model": "training/sky_model_open.npz",
+ "train": {
+  "n_train": 5680000,
+  "n_val": 480000,
+  "acc_train": 0.9746526408450704,
+  "acc_val": 0.9399895833333334,
+  "iters": 49,
+  "secs": 959.5,
+  "version": "skynet-5-open",
+  "imagery": "Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017), CC BY 4.0"
+ },
+ "imagery": "Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017), CC BY 4.0",
+ "imagery_url": "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg",
+ "elevation": "AWS Terrain Tiles (Mapzen terrarium)",
+ "minutes": 26.1,
+ "held_out_mean_by_model": {
+  "classic only": {
+   "med": 33.446,
+   "within3": 0.62,
+   "good": 0.5489,
+   "bad_kept": 0.3464,
+   "kept": 0.8454,
+   "med_vis": 31.3298,
+   "within3_vis": 0.6332,
+   "good_vis": 0.5621,
+   "bad_kept_vis": 0.3223,
+   "kept_vis": 0.8454
+  },
+  "skynet-4 (Esri)": {
+   "med": 10.1417,
+   "within3": 0.7468,
+   "good": 0.7059,
+   "bad_kept": 0.194,
+   "kept": 0.9233,
+   "med_vis": 12.4182,
+   "within3_vis": 0.7309,
+   "good_vis": 0.6896,
+   "bad_kept_vis": 0.2132,
+   "kept_vis": 0.9233
+  },
+  "skynet-5 (open)": {
+   "med": 8.9008,
+   "within3": 0.7491,
+   "good": 0.7112,
+   "bad_kept": 0.1944,
+   "kept": 0.9368,
+   "med_vis": 11.285,
+   "within3_vis": 0.7341,
+   "good_vis": 0.7006,
+   "bad_kept_vis": 0.2077,
+   "kept_vis": 0.9368
+  }
+ },
+ "held_out_images": 96
+}

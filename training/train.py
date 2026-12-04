@@ -48,7 +48,8 @@ def load_split(split, n_near=2500, n_rand=2500, seed=0):
     return np.concatenate(Xs), np.concatenate(ys), np.concatenate(groups)
 
 
-def train(out_path='ridgeline/assets/sky_model.npz', hidden=(48, 24), seed=0):
+def train(out_path='ridgeline/assets/sky_model.npz', hidden=(48, 24), seed=0, version='skynet-5-open',
+          imagery='', info_path='training/train_info.json'):
     from sklearn.neural_network import MLPClassifier
     t0 = time.time()
     Xtr, ytr, _ = load_split('train', seed=seed)
@@ -65,8 +66,9 @@ def train(out_path='ridgeline/assets/sky_model.npz', hidden=(48, 24), seed=0):
     np.savez(out_path, mu=mu.astype(np.float32), sd=sd.astype(np.float32),
              W1=W[0].astype(np.float32), b1=B[0].astype(np.float32), W2=W[1].astype(np.float32),
              b2=B[1].astype(np.float32), W3=W[2].astype(np.float32), b3=B[2].astype(np.float32),
-             version=np.array('skynet-4 ' + time.strftime('%Y-%m-%d')), features=np.array(sm.FEATURE_NAMES))
+             version=np.array(version + ' ' + time.strftime('%Y-%m-%d')), features=np.array(sm.FEATURE_NAMES),
+             imagery=np.array(imagery))
     info = dict(n_train=int(len(ytr)), n_val=int(len(yva)), acc_train=float(acc_tr), acc_val=float(acc_va),
-                iters=int(clf.n_iter_), secs=round(time.time() - t0, 1))
-    json.dump(info, open('training/train_info.json', 'w'), indent=1)
+                iters=int(clf.n_iter_), secs=round(time.time() - t0, 1), version=version, imagery=imagery)
+    json.dump(info, open(info_path, 'w'), indent=1)
     return info

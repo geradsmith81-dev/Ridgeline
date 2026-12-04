@@ -355,13 +355,14 @@ if photo and info.get('lat') is not None:
 
 r1, r2 = st.columns(2)
 with r1:
-    radius = st.slider('Search this far around the starting point (km)', 2, 30, 10, 1, key='radius')
+    radius = st.slider('Search this far around the starting point (km)', 2, 60, 10, 1, key='radius')
 with r2:
     sp_opts = ['Automatic', 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.75, 1.0]
     sp_choice = st.selectbox('Grid spacing (closer = slower, more thorough)', sp_opts, key='spacing',
                              format_func=lambda v: v if isinstance(v, str) else f'{v * 1000:.0f} m')
 if sp_choice == 'Automatic':
-    spacing = max(0.2, round(math.sqrt(math.pi * radius ** 2 / 6000.0) / 0.05) * 0.05)
+    # about 6,000 places up to ~30 km; beyond that the grid stops coarsening at 750 m and more places are tested
+    spacing = max(0.2, min(0.75, round(math.sqrt(math.pi * radius ** 2 / 6000.0) / 0.05) * 0.05))
 else:
     spacing = float(sp_choice)
 n_pts = int(math.pi * radius ** 2 / spacing ** 2)
@@ -911,6 +912,8 @@ if photo and R:
 st.markdown('---')
 st.caption('Elevation: AWS Terrain Tiles (SRTM, USGS 3DEP, GMTED2010, ETOPO1 and national models). '
            'Place search: Open-Meteo / GeoNames. Maps: OpenTopoMap, OpenStreetMap, Esri. '
+           'Skyline helper trained on Sentinel-2 cloudless 2016 by EOX (s2maps.eu, CC BY 4.0, contains modified '
+           'Copernicus Sentinel data 2016 & 2017). '
            'The match is only as good as the skyline: photos with distinctive hills or mountains work best; '
            'flat land, sea horizons and views blocked by trees cannot be placed.')
 dk.desktop_controls(st, [tr.CACHE_DIR, mi.CACHE], on_cleared=mi._CACHE.clear)
