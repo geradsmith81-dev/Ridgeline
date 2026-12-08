@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Gerad Smith. All rights reserved.
+# Personal, non-commercial and teaching use only. See LICENSE.
 """
 Ridgeline - searching the land around a starting point for the place whose skyline matches a photo.
 

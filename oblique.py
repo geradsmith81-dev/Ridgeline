@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Gerad Smith. All rights reserved.
+# Personal, non-commercial and teaching use only. See LICENSE.
 """
 Ridgeline - an oblique 3-D view of a best place: the terrain seen from a point behind and above
 the place, looking the way the photo looks, with the photo's view cone tinted on the ground and
@@ -328,6 +330,8 @@ def render(view, base='Satellite photo', width=1600, height=1200, progress=None)
            f"{hd:.0f}° {mi_compass(hd)}, {abs(math.degrees(pitch)):.0f}° {'down' if pitch < 0 else 'up'}. True vertical scale.")
     pd.text((x, 84), sub, font=mi._font(16), fill=mi.TEXT, anchor='lm')
     pd.text((24, 122), view.get('place_text', ''), font=mi._font(17, True), fill=mi.TEXT, anchor='lm')
+    if view.get('restricted'):
+        mi.restricted_banner(page, width, mi._font)
     fy = head_h + Hh + 18
     fl = mi._font(15)
     x = 24

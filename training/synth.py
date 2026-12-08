@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Gerad Smith. All rights reserved.
+# Personal, non-commercial and teaching use only. See LICENSE.
 """
 Synthetic training views for Ridgeline's skyline finder.
 

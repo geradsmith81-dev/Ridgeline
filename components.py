@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Gerad Smith. All rights reserved.
+# Personal, non-commercial and teaching use only. See LICENSE.
 """Ridgeline - the two browser components (Streamlit components v2, runs in the page itself)."""
 import base64
 import io

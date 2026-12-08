@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Gerad Smith. All rights reserved.
+// Personal, non-commercial and teaching use only. See LICENSE.
 // Ridgeline skyline editor - shows the photo with the skyline found by the app and lets the user
 // redraw parts of it or mark stretches that are not true skyline (trees, buildings, clouds).
 // data: {img (data URL), w, h (pixels of that image), n (columns), y (n values, image px, null = none),

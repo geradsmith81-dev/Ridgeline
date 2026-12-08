@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Gerad Smith. All rights reserved.
+# Personal, non-commercial and teaching use only. See LICENSE.
 """
 Ridgeline - pictures from a Google Drive folder or file link.
 
@@ -16,7 +18,9 @@ import re
 import requests
 
 IMAGE_EXT = ('.jpg', '.jpeg', '.png', '.tif', '.tiff', '.webp', '.heic', '.heif', '.bmp')
-_session = requests.Session()
+import network as net
+
+_session = net.session()
 
 
 class DriveError(RuntimeError):
@@ -74,10 +78,14 @@ def list_folder(folder_id, max_items=500, recurse=1):
     key = _api_key()
     if key:
         return _list_api(folder_id, key, max_items)
+    if net.offline():
+        raise DriveError('Offline: Google Drive was not contacted.')
     try:
         r = _session.get('https://drive.google.com/embeddedfolderview', params={'id': folder_id}, timeout=30)
     except requests.RequestException as e:
         raise DriveError(f'Google Drive could not be reached ({e.__class__.__name__}).')
+    if r.status_code == 429:
+        raise DriveError(net.refusal_text('Google Drive', 429))
     if r.status_code in (401, 403, 404) or 'flip-entry' not in r.text and 'flip-list' not in r.text:
         raise DriveError('This folder could not be opened. In Google Drive, use Share > General access > '
                          '"Anyone with the link", then copy the link again.')
@@ -106,7 +114,11 @@ def _list_api(folder_id, key, max_items):
                  includeItemsFromAllDrives='true')
         if token:
             p['pageToken'] = token
+        if net.offline():
+            raise DriveError('Offline: Google Drive was not contacted.')
         r = _session.get('https://www.googleapis.com/drive/v3/files', params=p, timeout=30)
+        if r.status_code in net.REFUSAL_CODES:
+            raise DriveError(net.refusal_text('The Google Drive API', r.status_code))
         if r.status_code != 200:
             raise DriveError(f'Google Drive API answered {r.status_code}: {r.text[:200]}')
         j = r.json()
@@ -125,10 +137,14 @@ def thumbnail_url(file_id, width=320):
 def download(file_id, max_mb=60):
     """Bytes of a shared file."""
     url = 'https://drive.usercontent.google.com/download'
+    if net.offline():
+        raise DriveError('Offline: Google Drive was not contacted.')
     try:
         r = _session.get(url, params=dict(id=file_id, export='download', confirm='t'), timeout=90, stream=True)
     except requests.RequestException as e:
         raise DriveError(f'Google Drive could not be reached ({e.__class__.__name__}).')
+    if r.status_code == 429:
+        raise DriveError(net.refusal_text('Google Drive', 429))
     if r.status_code != 200:
         raise DriveError(f'Google Drive did not send the file (HTTP {r.status_code}). '
                          'Check that it is shared as "Anyone with the link".')

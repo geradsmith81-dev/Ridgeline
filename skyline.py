@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Gerad Smith. All rights reserved.
+# Personal, non-commercial and teaching use only. See LICENSE.
 """
 Ridgeline - reading the skyline (sky / land boundary) from a colour or black-and-white photograph.
 
@@ -548,3 +550,42 @@ def resample_profile(th, el, valid, step=0.1):
     i0 = np.clip(i1 - 1, 0, th.size - 1)
     out[(~ok[i1]) & (~ok[i0])] = np.nan
     return g, out
+
+
+# ------------------------------------------------------------------------------------------
+# scanned prints and negatives: the white (or black) border around the picture
+# ------------------------------------------------------------------------------------------
+def auto_frame(im, flat=28.0, top_max=0.04, side_max=0.2, bottom_max=0.25):
+    """Margins (left, top, right, bottom, pixels) of an even border around a scanned print or
+    negative: rows and columns that are all very bright (a white print border) or all very dark
+    (a negative's rebate), with little variation. The top margin is capped at 4 % of the height,
+    because a pale sky looks like a white border; every margin can be changed by the user.
+    Returns (0, 0, 0, 0) when there is no border."""
+    g = np.asarray(im.convert('L').reduce(2) if min(im.size) > 800 else im.convert('L'), dtype=np.float32)
+    k = im.size[0] / g.shape[1]
+    H, W = g.shape
+
+    def run(lines, limit):
+        n = 0
+        for line in lines:
+            m, s = float(line.mean()), float(line.std())
+            if n >= limit or s >= flat or not (m > 190.0 or m < 40.0):
+                break
+            n += 1
+        return n
+    m = (run(g.T, int(W * side_max)), run(g, int(H * top_max)),
+         run(g.T[::-1], int(W * side_max)), run(g[::-1], int(H * bottom_max)))
+    if W - m[0] - m[2] < W * 0.5 or H - m[1] - m[3] < H * 0.5:
+        return (0, 0, 0, 0)
+    return tuple(int(round(v * k)) for v in m)
+
+
+def crop_frame(im, frame):
+    """The picture inside the given margins (left, top, right, bottom)."""
+    if not frame or not any(frame):
+        return im
+    l, t, r, b = (int(v) for v in frame)
+    W, H = im.size
+    if W - l - r < 32 or H - t - b < 32:
+        raise ValueError('The border margins leave too little of the picture.')
+    return im.crop((l, t, W - r, H - b))

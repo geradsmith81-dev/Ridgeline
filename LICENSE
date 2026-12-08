@@ -1,21 +1,25 @@
-MIT License
+Ridgeline - find where a landscape photo was taken from its skyline
+Copyright (c) 2026 Gerad Smith. All rights reserved.
 
-Copyright (c) 2026 Gerad Smith
+Ridgeline may be used free of charge only for personal, non-commercial and teaching purposes. Any
+other use, including commercial use, requires the written permission of the copyright holder.
+Copies given to others for these purposes must include this notice and THIRD_PARTY_NOTICES.md.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Ridgeline was developed by Gerad Smith and Marco Sugamiele for the Ancestors in Photo Negative
+project. Marco Sugamiele is credited as co-developer and has agreed to this copyright and
+licensing arrangement.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Versions of Ridgeline released before 3 December 2026 were published under the MIT licence. Copies
+of those versions obtained under it keep the rights that licence gave; this notice applies to this
+version and later ones.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+This copyright covers Ridgeline's own source code, documentation, icons and the skyline model in
+assets/sky_model.npz. The bundled Leaflet map library and the Python packages installed during setup
+keep their own licences. The skyline model was trained with open data (AWS Terrain Tiles elevation
+and Sentinel-2 cloudless 2016 by EOX, CC BY 4.0), whose credits are given in THIRD_PARTY_NOTICES.md.
+The maps, elevation data and place names shown by Ridgeline come from online services with their own
+terms; see THIRD_PARTY_NOTICES.md. Nothing in this notice restricts the rights those licences grant.
+
+Esri and ArcGIS, AWS, EOX, Copernicus, OpenStreetMap, OpenTopoMap, Open-Meteo, GeoNames, Google,
+Google Drive and DJI are trademarks or names of their owners. Ridgeline is not affiliated with or
+endorsed by any of them.

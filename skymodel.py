@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Gerad Smith. All rights reserved.
+# Personal, non-commercial and teaching use only. See LICENSE.
 """
 Ridgeline - learned sky / land model for hard skylines (haze, pale rock against white sky,
 faint far ridges behind darker near ones).

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Gerad Smith. All rights reserved.
+# Personal, non-commercial and teaching use only. See LICENSE.
 """Altitude-dependent haze: valleys hazier than ridge tops (Smoky Mountains / Blue Ridge look).
 
 Haze density falls off with height, beta(z) = beta0 * exp(-z / Hs) (z relative to the viewpoint, along

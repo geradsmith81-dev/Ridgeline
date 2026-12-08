@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Gerad Smith. All rights reserved.
+# Personal, non-commercial and teaching use only. See LICENSE.
 """Desktop-only behaviour for Ridgeline.
 
 Covers where this computer keeps Ridgeline's data, the Quit button, the automatic shutdown when
@@ -31,6 +33,31 @@ def data_dir():
     """Per-user data folder: %LOCALAPPDATA%\\Ridgeline (map caches, logs, the running-server note)."""
     base = os.environ.get('LOCALAPPDATA') or os.path.join(os.path.expanduser('~'), 'AppData', 'Local')
     return os.path.join(base, APP)
+
+
+def user_dir():
+    """Where collections and the local gazetteer are kept.
+
+    Desktop (or RIDGELINE_KEEP_DATA=1 when run with `streamlit run` on your own computer): the
+    per-user data folder. On a shared server such as Streamlit Community Cloud: a private folder
+    for this browser session only, so one visitor can never list or open another's collections.
+    """
+    if is_desktop() or os.environ.get('RIDGELINE_KEEP_DATA') == '1':
+        return data_dir()
+    import secrets
+    import tempfile
+    import streamlit as st
+    tok = st.session_state.get('_rl_session_dir')
+    if not tok:
+        tok = secrets.token_hex(16)
+        st.session_state['_rl_session_dir'] = tok
+    d = os.path.join(tempfile.gettempdir(), 'ridgeline_sessions', tok)
+    os.makedirs(d, mode=0o700, exist_ok=True)
+    return d
+
+
+def keeps_data():
+    return is_desktop() or os.environ.get('RIDGELINE_KEEP_DATA') == '1'
 
 
 def state_file():

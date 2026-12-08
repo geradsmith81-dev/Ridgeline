@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Gerad Smith. All rights reserved.
+# Personal, non-commercial and teaching use only. See LICENSE.
 """
 Ridgeline (from Afterglow) - terrain horizon from an open digital elevation model.
 
@@ -36,7 +38,9 @@ K_REFRACTION = 0.13
 # (start m, end m, zoom, step m)
 BANDS = [(0, 3000, 13, 15.0), (3000, 20000, 11, 50.0), (20000, 70000, 9, 150.0), (70000, 250000, 8, 400.0)]
 
-_session = requests.Session()
+import network as net
+
+_session = net.session()
 
 
 class TerrainError(RuntimeError):
@@ -62,6 +66,8 @@ def fetch_tile(z, x, y):
         except OSError:
             raw = None
     if raw is None:
+        if net.offline():
+            return None
         try:
             r = _session.get(TILE_URL.format(z=z, x=x, y=y), timeout=25)
             if r.status_code != 200:

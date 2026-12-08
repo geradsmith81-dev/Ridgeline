@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Gerad Smith. All rights reserved.
+# Personal, non-commercial and teaching use only. See LICENSE.
 """
 Ridgeline - find where a landscape photograph was taken by matching its skyline against the
 skylines computed from open elevation data around a starting place you suggest.
@@ -29,9 +31,12 @@ from PIL import Image
 
 import components as cm
 import gdrive
+import localnames as ln
 import mapimage as mi
+import network as net
 import oblique as ob
 import places
+import records as rc
 import search as se
 import skyline as sk
 import skymodel
@@ -116,6 +121,7 @@ def step(n, text):
     st.markdown(f'<div class="ag-step"><span class="n">{n}</span>{html.escape(text)}</div>', unsafe_allow_html=True)
 
 
+
 # ------------------------------------------------------------------------------------------
 # cached work
 # ------------------------------------------------------------------------------------------
@@ -126,16 +132,23 @@ def decode_photo(data):
 
 
 @st.cache_data(max_entries=6, show_spinner=False)
-def detect_skyline(h, data, smooth, edge, work_width=sk.WORK_WIDTH, learned=True):
-    im, info = decode_photo(data)
+def work_image(h, data, frame=(0, 0, 0, 0)):
+    """The picture inside its print or negative border (the whole picture when there is none)."""
+    im, _ = decode_photo(data)
+    return sk.crop_frame(im, frame)
+
+
+@st.cache_data(max_entries=6, show_spinner=False)
+def detect_skyline(h, data, smooth, edge, work_width=sk.WORK_WIDTH, learned=True, frame=(0, 0, 0, 0)):
+    im = work_image(h, data, frame)
     d = sk.detect(im, smooth=smooth, edge_weight=edge, work_width=work_width, learned=learned)
     d.pop('sky', None)
     return d
 
 
 @st.cache_data(max_entries=6, show_spinner=False)
-def display_image(h, data, max_w=1400):
-    im, _ = decode_photo(data)
+def display_image(h, data, max_w=1400, frame=(0, 0, 0, 0)):
+    im = work_image(h, data, frame)
     url, size = cm.image_data_url(im, max_w=max_w)
     return url, size
 
@@ -143,6 +156,12 @@ def display_image(h, data, max_w=1400):
 @st.cache_data(ttl=3600, max_entries=50, show_spinner=False)
 def find_places(q):
     return places.search_places(q)
+
+
+def local_gazetteer():
+    if 'gaz' not in ss:
+        ss['gaz'] = ln.load()
+    return ss['gaz']
 
 
 @st.cache_data(ttl=600, max_entries=10, show_spinner=False)
@@ -228,11 +247,15 @@ def _do_search():
     if c:
         set_start(c[0], c[1], places.describe(*c), 'coords')
         return
-    try:
-        hits = find_places(q)
-    except places.PlaceError as e:
-        ss['search_error'] = str(e)
-        return
+    hits = ln.search(local_gazetteer(), q)
+    if not hits or not ss.get('local_only'):
+        try:
+            hits = hits + [h for h in find_places(q) if all(
+                abs(h['lat'] - x['lat']) + abs(h['lon'] - x['lon']) > 0.002 for x in hits)]
+        except places.PlaceError as e:
+            if not hits:
+                ss['search_error'] = str(e)
+                return
     if not hits:
         ss['search_error'] = f'No place called "{q}" was found. Try a nearby town, or type coordinates such as 46.02, 7.75.'
         return
@@ -250,6 +273,9 @@ def _choose_hit():
 # ------------------------------------------------------------------------------------------
 # 1  photo
 # ------------------------------------------------------------------------------------------
+import panels  # noqa: E402  (collection, privacy and place-name controls)
+panels.top_panel(ss, local_gazetteer)
+
 step(1, 'Choose a photo')
 t_dev, t_drive = st.tabs(['From this device', 'From Google Drive'])
 with t_dev:
@@ -329,6 +355,9 @@ if photo:
     st.caption(f"**{html.escape(photo['name'])}** - {info['width']} x {info['height']} px, "
                f"{'colour' if info.get('is_color') else 'black and white'}"
                + (' - ' + ', '.join(exif_bits) if exif_bits else ' - no camera data (EXIF)'))
+    frame = panels.border_controls(ss, photo, im)
+else:
+    frame = (0, 0, 0, 0)
 
 # ------------------------------------------------------------------------------------------
 # 2  starting place
@@ -415,11 +444,11 @@ if photo:
             st.caption('The trained model file (assets/sky_model.npz) is missing, so the classic finder is used.')
     with st.spinner('Finding the skyline...'):
         det = detect_skyline(photo['hash'], photo['data'], smooth, edge,
-                             sk.PANO_WORK_WIDTH if pano else sk.WORK_WIDTH, learned)
-    url, dsize = display_image(photo['hash'], photo['data'], 2400 if pano else 1400)
+                             sk.PANO_WORK_WIDTH if pano else sk.WORK_WIDTH, learned, frame)
+    url, dsize = display_image(photo['hash'], photo['data'], 2400 if pano else 1400, frame)
     W0, H0 = det['size']
     fx = dsize[0] / W0
-    nonce = f"{photo['hash']}:{smooth}:{edge}:{int(learned)}:{int(pano)}:{ss.get('edit_nonce_n', 0)}"
+    nonce = f"{photo['hash']}:{smooth}:{edge}:{int(learned)}:{int(pano)}:{frame}:{ss.get('edit_nonce_n', 0)}"
     ed = ss.get('edit')
     if ed and ed.get('nonce') == nonce and len(ed['y']) == len(det['y']):
         y_disp = ed['y']
@@ -449,7 +478,7 @@ if photo:
     cam = None
     if not pano:
         st.markdown('**How wide is the view?**')
-        ex_fov = sk.hfov_from_exif(info, W0, H0)
+        ex_fov = sk.hfov_from_exif(info, W0, H0) if not any(frame) else None
         opts = []
         if ex_fov:
             opts.append(f"From the photo's camera data: {info['focal35']:.0f} mm equivalent = {ex_fov:.1f}° wide")
@@ -643,26 +672,7 @@ def heat_overlay(c, st0):
     return dict(url=url, bounds=[[la_min, lo_min], [la_max, lo_max]])
 
 
-def verdict(cands):
-    """Strong / Likely / Unsure from how much better the best place fits than the best place more
-    than 1 km away (thresholds from the synthetic and Yosemite tests, see the validation report)."""
-    if not cands:
-        return 'none', 'No place matched.', '#f5847c', None
-    b = cands[0]
-    others = [c for c in cands[1:] if se.haversine_km(b['lat'], b['lon'], c['lat'], c['lon']) > 1.0]
-    ratio = (others[0]['score'] / b['score']) if others and b['score'] > 0 else float('inf')
-    if ratio >= 1.5:
-        return 'strong', (f'Strong match: the photo skyline fits place #1 to within {b["rms_deg"]:.2f}° and every place '
-                          f'more than 1 km away fits at least {ratio:.1f} times worse.'), '#2fc46f', ratio
-    if ratio >= 1.15:
-        return 'likely', (f'Possible match: place #1 fits best (to within {b["rms_deg"]:.2f}°), but the next-best place more '
-                          f'than 1 km away fits only {ratio:.2f} times worse. In tests about half of such results were '
-                          'right: check that the blue model line follows the skyline on the photo below, and compare '
-                          'the other numbered places.'), '#ffd25e', ratio
-    return 'unsure', ('Not decided: several places fit about equally well (best vs next-best '
-                      f'{ratio:.2f}). Clean up the skyline (mark trees and clouds as "Not skyline"), give the lens '
-                      'angle if you know it, or, if you have a good idea of the area, search a smaller radius with '
-                      'a finer grid (150-200 m).'), '#f0913a', ratio
+verdict = rc.verdict
 
 
 R = ss.get('res')
@@ -769,6 +779,7 @@ if photo and R:
             ridge=V['ridge'] if V else None, cone_km=V['median_km'] if V else 8.0,
             exif=dict(lat=info['lat'], lon=info['lon']) if info.get('lat') is not None else None,
             verdict=({'strong': 'Strong', 'likely': 'Possible', 'unsure': 'Unsure', 'none': 'None'}[kind], text, color),
+            restricted=panels.restricted_now(ss),
             place_text=(f"Place #{sel + 1}: {c['lat']:.5f}, {c['lon']:.5f}  ·  "
                         f"{'centre faces' if pano_r else 'facing'} {c['heading']:.1f}° {compass(c['heading'])}  ·  "
                         f"{'covers' if pano_r else 'lens'} {c['fov']:.1f}°  ·  skyline fit {c['rms_deg']:.2f}°"))
@@ -803,7 +814,8 @@ if photo and R:
         img_ext = i2.radio('Show', ['Whole search area', f'Close-up of place #{sel + 1}'], key='img_ext',
                            horizontal=True)
         img_extent = 'area' if img_ext.startswith('Whole') else 'place'
-        img_key = ('map', photo['hash'], sel, img_base, img_extent, run_id, bool(region and region['rects']))
+        img_key = ('map', photo['hash'], sel, img_base, img_extent, run_id, bool(region and region['rects']),
+                   view_img['restricted'])
         if i3.button('Draw map image', key='draw_map', icon=':material/map:', width='stretch'):
             png, secs = draw_with_progress('map image', lambda p: mi.render_cached(img_key, view_img, img_base,
                                                                                     img_extent, progress=p))
@@ -813,7 +825,7 @@ if photo and R:
         if pm and pm['key'] == img_key:
             d1, d2 = st.columns([1.1, 2.6], vertical_alignment='center')
             d1.download_button('Download map image (PNG)', pm['png'], mime='image/png', on_click='ignore',
-                               file_name=f'ridgeline_map_{stem}_{img_extent}.png', type='primary',
+                               file_name=f'{panels.file_tag(ss)}ridgeline_map_{stem}_{img_extent}.png', type='primary',
                                icon=':material/download:', width='stretch')
             d2.caption(f"Drawn in {pm['secs']:.1f} s ({len(pm['png']) / 1e6:.1f} MB).")
             with st.expander('Preview of the map image'):
@@ -827,7 +839,7 @@ if photo and R:
                     'photo\'s view and the predicted skyline ridge')
         o1, o2 = st.columns([1.1, 2.6], vertical_alignment='bottom')
         obl_base = o1.selectbox('Ground', list(mi.TILES), index=1, key='obl_base')
-        obl_key = ('obl', photo['hash'], sel, obl_base, run_id)
+        obl_key = ('obl', photo['hash'], sel, obl_base, run_id, view_img['restricted'])
         can_obl = bool(V and V.get('ridge'))
         if o2.button(f'Draw 3-D view of place #{sel + 1}', key='draw_obl', icon=':material/landscape:',
                      disabled=not can_obl):
@@ -840,7 +852,8 @@ if photo and R:
             st.image(po['png'], width='stretch')
             e1, e2 = st.columns([1.1, 2.6], vertical_alignment='center')
             e1.download_button(f'Download 3-D view of place #{sel + 1} (PNG)', po['png'], mime='image/png',
-                               on_click='ignore', file_name=f'ridgeline_3d_place{sel + 1}_{stem}.png', type='primary',
+                               on_click='ignore', file_name=f'{panels.file_tag(ss)}ridgeline_3d_place{sel + 1}_{stem}.png',
+                               type='primary',
                                icon=':material/download:', width='stretch')
             e2.caption(f"Drawn in {po['secs']:.1f} s ({len(po['png']) / 1e6:.1f} MB).")
         st.caption('The first drawing in an area takes 5-15 seconds (terrain and imagery are downloaded); later ones are '
@@ -902,11 +915,16 @@ if photo and R:
                          'facing (°)': round(x['heading'], 1), 'lens (° wide)': round(x['fov'], 1),
                          'tilt (°)': round(x['pitch'], 1), 'roll (°)': round(x['roll'], 1),
                          'skyline fit (°)': round(x['rms_deg'], 3), 'score': round(x['score'], 4),
-                         'ground (m)': round(x['ground'])})
+                         'ground (m)': round(x['ground']),
+                         'sensitivity': 'restricted' if panels.restricted_now(ss) else 'public'})
         df = pd.DataFrame(rows)
         st.dataframe(df, hide_index=True, width='stretch')
         st.download_button('Download these places (CSV)', df.to_csv(index=False).encode('utf-8'),
-                           file_name=f"ridgeline_{os.path.splitext(photo['name'])[0][:40]}.csv", mime='text/csv')
+                           file_name=f"{panels.file_tag(ss)}ridgeline_{os.path.splitext(photo['name'])[0][:40]}.csv",
+                           mime='text/csv')
+
+        panels.decision_panel(ss, photo, im, info, R, cands, sel, kind, text, _ratio, region, V, spacing, cam_h,
+                              max_km)
     st.button('Search a new area', key='new_area_bottom', on_click=new_search_area)
 
 st.markdown('---')

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Gerad Smith. All rights reserved.
+# Personal, non-commercial and teaching use only. See LICENSE.
 """Add realistic, shaded clouds to the sky of existing synthetic views (land, haze and labels unchanged).
 
 Real cumulus have bright sunlit tops and grey, textured undersides; stratus come in stretched layers;

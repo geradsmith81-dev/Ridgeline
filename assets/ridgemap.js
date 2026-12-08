@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Gerad Smith. All rights reserved.
+// Personal, non-commercial and teaching use only. See LICENSE.
 // Ridgeline map - start point / search circle, and search results (score heat map, candidates,
 // view cone).  Streamlit "components v2"; Leaflet (window.L) is bundled in front of this file.
 // Messages sent back: 'pick' {lat, lon, src} (new starting point) and 'select' {i} (a candidate).

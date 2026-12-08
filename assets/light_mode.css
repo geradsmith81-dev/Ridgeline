@@ -1,3 +1,5 @@
+/* Copyright (c) 2026 Gerad Smith. All rights reserved. */
+/* Personal, non-commercial and teaching use only. See LICENSE. */
 /* Light-mode proofing (built from the Sidereal Oracle fix). When a phone or computer is set to light mode,
    Streamlit draws some of its own widgets from its light theme. These rules keep them dark with light text.
    They do not touch Afterglow's own coloured text. */

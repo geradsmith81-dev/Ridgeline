@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Gerad Smith. All rights reserved.
+# Personal, non-commercial and teaching use only. See LICENSE.
 """Real photos with GPS: fit the camera at (near) the true spot for a detected skyline, then measure how
 much of the detected skyline agrees with the elevation model's horizon."""
 import math

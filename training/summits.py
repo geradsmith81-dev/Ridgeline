@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Gerad Smith. All rights reserved.
+# Personal, non-commercial and teaching use only. See LICENSE.
 """Extra training views from summits and overlooks, looking out over layered lower ridges."""
 import io
 import json

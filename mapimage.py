@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Gerad Smith. All rights reserved.
+# Personal, non-commercial and teaching use only. See LICENSE.
 """
 Ridgeline - a picture (PNG) of the results map, for downloading after a search.
 
@@ -32,8 +34,9 @@ ATTRIBUTION = {
 }
 MAX_Z = {'Topographic': 17, 'Satellite photo': 18, 'Streets': 18}
 CACHE = os.path.join(os.path.dirname(tr.CACHE_DIR.rstrip('\\/')) or tempfile.gettempdir(), 'maptiles')
-_session = requests.Session()
-_session.headers['User-Agent'] = 'Ridgeline photo-locator/1.0'
+import network as net
+
+_session = net.session()
 
 BG = (11, 17, 28)
 PANEL = (17, 25, 39)
@@ -73,6 +76,8 @@ def _tile(base, z, x, y):
                 return Image.open(io.BytesIO(f.read())).convert('RGB')
     except Exception:
         pass
+    if net.offline():
+        return None
     try:
         r = _session.get(TILES[base].format(z=z, x=x, y=y), timeout=20)
         if r.status_code != 200 or not r.headers.get('content-type', '').startswith('image'):
@@ -195,6 +200,18 @@ def _nice_km(target):
         if v >= target:
             return v
     return 100
+
+
+
+def restricted_banner(page, width, font_fn):
+    """A red band across the top right: the picture can locate a culturally sensitive place."""
+    d = ImageDraw.Draw(page)
+    text = 'RESTRICTED - may locate a culturally sensitive place'
+    f = font_fn(17, True)
+    tw = d.textlength(text, font=f)
+    x1 = width - 24
+    d.rounded_rectangle([x1 - tw - 28, 14, x1, 46], 10, fill=(200, 40, 50))
+    d.text((x1 - tw - 14, 30), text, font=f, fill=(255, 255, 255), anchor='lm')
 
 
 _CACHE = {}
@@ -364,6 +381,8 @@ def render(view, base='Topographic', extent='area', width=1600, height=1200, pro
         vt = vt[:-12].rstrip() + '...'
     pd.text((x, 84), vt, font=ftx, fill=TEXT, anchor='lm')
     pd.text((24, 122), view.get('place_text', ''), font=_font(17, True), fill=TEXT, anchor='lm')
+    if view.get('restricted'):
+        restricted_banner(page, width, _font)
     # footer legend
     fy = head_h + mh + 18
     fl = _font(15)

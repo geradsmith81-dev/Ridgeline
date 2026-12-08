@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Gerad Smith. All rights reserved.
+# Personal, non-commercial and teaching use only. See LICENSE.
 """Ridgeline (from Afterglow) - place search (Open-Meteo geocoding), coordinates, offline gazetteer."""
 import re
 import math
@@ -27,8 +29,10 @@ def tz_at(lat, lon):
             pass
     # second source: Open-Meteo answers with the IANA time zone of any coordinate
     try:
-        import requests
-        r = requests.get('https://api.open-meteo.com/v1/forecast',
+        import network as net
+        if net.offline():
+            raise net.OfflineError('offline')
+        r = net.session().get('https://api.open-meteo.com/v1/forecast',
                          params=dict(latitude=f'{lat:.4f}', longitude=f'{lon:.4f}', timezone='auto',
                                      current='temperature_2m'), timeout=15)
         z = r.json().get('timezone') if r.status_code == 200 else None
@@ -130,12 +134,19 @@ def parse_coords(text):
 
 def search_places(name, count=8):
     import requests
+    import network as net
     if not name or len(name.strip()) < 2:
         return []
+    if net.offline():
+        raise PlaceError('Offline: the online place search was not used. Type coordinates, or add a local '
+                         'gazetteer under "Collection, privacy and place names".')
     try:
-        r = requests.get(GEOCODE, params=dict(name=name.strip(), count=count, language='en', format='json'), timeout=20)
+        r = net.session().get(GEOCODE, params=dict(name=name.strip(), count=count, language='en', format='json'),
+                              timeout=20)
     except requests.RequestException as e:
         raise PlaceError(f'The place search could not be reached ({type(e).__name__}).')
+    if r.status_code in net.REFUSAL_CODES:
+        raise PlaceError(net.refusal_text('The place search (Open-Meteo)', r.status_code))
     if r.status_code != 200:
         raise PlaceError(f'The place search answered {r.status_code}.')
     out = []

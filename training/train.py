@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Gerad Smith. All rights reserved.
+# Personal, non-commercial and teaching use only. See LICENSE.
 """Train Ridgeline's sky / land network on the synthetic views in training/data."""
 import glob
 import json
